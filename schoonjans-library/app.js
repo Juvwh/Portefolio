@@ -1,6 +1,6 @@
 import { firebaseConfig } from './firebase-config.js';
 import { createLocalStore, initFirebase, cleanBook } from './stores.js';
-import { scanIsbn, lookupIsbn, cleanIsbn, toDraft } from './scanner.js';
+import { scanIsbn, lookupIsbn, cleanIsbn, toDraft, findCover, useGoogleKey } from './scanner.js';
 import { createShelf } from './shelf.js';
 import { drawCover } from './art.js';
 
@@ -30,6 +30,7 @@ const state = {
   focusId: null, // livre à amener au centre au prochain rendu
   local: false,
   canEdit: false, // ce visiteur peut-il ajouter et modifier des livres ?
+  formCover: '', // couverture choisie dans le formulaire (adresse d'image ou photo)
 };
 
 // ?visiteur dans l'adresse : montre la page telle qu'un visiteur la voit (sans boutons de modification).
@@ -263,7 +264,9 @@ function render() {
 
   renderEmpty(res, q);
   const list = res.mode === 'loose' ? res.results : sortBooks(res.results);
-  const sig = list.map((b) => [b.id, b.title, b.series, b.tome, b.authors, b.copies, b.note].join('\u0001')).join('\u0002');
+  // La couverture compte aussi (empreinte courte : une photo peut peser des dizaines de Ko).
+  const coverSig = (c) => (c ? `${c.length}:${c.slice(-24)}` : '');
+  const sig = list.map((b) => [b.id, b.title, b.series, b.tome, b.authors, b.copies, b.note, coverSig(b.cover)].join('\u0001')).join('\u0002');
   if (sig !== lastSig || state.focusId) {
     lastSig = sig;
     shelf.setBooks(list, { keepId: state.focusId });
@@ -274,8 +277,9 @@ function render() {
     const b = state.books.find((x) => x.id === state.detail.id);
     if (!b) closeSheet($('#detail'));
     else {
+      const coverChanged = (b.cover || '') !== (state.detail.cover || '');
       state.detail = b;
-      fillDetail(b, false);
+      fillDetail(b, coverChanged);
     }
   }
 }
@@ -624,6 +628,7 @@ function readForm() {
     copies: parseInt($('#f-copies').textContent, 10) || 1,
     note: $('#f-note').value.trim(),
     isbn: cleanIsbn(rawIsbn) || rawIsbn.replace(/[^0-9Xx]/g, ''),
+    cover: state.formCover,
   };
 }
 
@@ -634,7 +639,7 @@ function drawPreview() {
     const d = readForm();
     const c = $('#fPreview');
     if (c.offsetParent === null) return;
-    drawCover(c, { ...d, cover: state.editing?.cover, title: d.title || 'Nouveau livre' }, 600, 800);
+    drawCover(c, { ...d, title: d.title || 'Nouveau livre' }, 600, 800);
   }, 90);
 }
 
@@ -653,6 +658,9 @@ function openForm(book = null, draft = {}, from = null) {
   setCopies(d.copies || 1);
   $('#deleteBtn').hidden = !book;
   $('#isbnMsg').textContent = '';
+  coverJob++; // annule une recherche de couverture d'un formulaire précédent
+  setFormCover(d.cover || '');
+  if (!book && d.isbn) autoCover(d.isbn);
   updateDupWarn();
   const sheet = $('#formSheet');
   sheet._from = () => (from && document.contains(from) && from.offsetParent ? from.getBoundingClientRect() : null);
@@ -731,6 +739,7 @@ async function dialogLookup() {
   }
   $('#f-isbn').value = isbn;
   updateDupWarn();
+  autoCover(isbn);
   msg.textContent = 'Recherche du livre…';
   const info = await lookupIsbn(isbn);
   if ($('#f-isbn').value !== isbn) return; // l'ISBN a changé entre-temps
@@ -746,6 +755,53 @@ async function dialogLookup() {
   msg.textContent = 'Trouvé ✓ Vérifie et corrige si besoin.';
   updateDupWarn();
   drawPreview();
+}
+
+// ---------------------------------------------------------------- couverture du formulaire
+const NO_COVER = 'Pas de couverture : une illustration est dessinée à la place.';
+function setFormCover(url, msg) {
+  state.formCover = url || '';
+  const img = $('#f-cover');
+  img.hidden = !state.formCover;
+  if (state.formCover) img.src = new URL(state.formCover, location.href).href;
+  else img.removeAttribute('src');
+  $('#coverRemove').hidden = !state.formCover;
+  $('#coverMsg').textContent = msg ?? (state.formCover ? '' : NO_COVER);
+  drawPreview();
+}
+
+// Après un scan (ou « Chercher »), on cherche la couverture en ligne, sans écraser celle déjà choisie.
+let coverJob = 0;
+async function autoCover(isbn) {
+  if (!cleanIsbn(isbn) || state.formCover) return;
+  const job = ++coverJob;
+  $('#coverMsg').textContent = 'Recherche de la couverture…';
+  const url = await findCover(isbn);
+  if (job !== coverJob || $('#formSheet').hidden || state.formCover) return;
+  setFormCover(url, url ? 'Couverture trouvée en ligne ✓' : 'Pas de couverture en ligne pour cet ISBN. Tu peux la prendre en photo.');
+}
+
+/** Photo de la couverture → petite image JPEG (environ 30 Ko), enregistrée avec le livre. */
+async function photoToDataUrl(file, maxW = 360) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = url;
+    });
+    const k = Math.min(1, maxW / img.naturalWidth);
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k);
+    c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.75);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 // ---------------------------------------------------------------- liste complète
@@ -768,9 +824,12 @@ function renderList() {
   const x = (b) => (b.copies > 1 ? `<span class="x">×${b.copies}</span>` : '<span></span>');
   $('#lBody').innerHTML = `<div class="l-cols">${groupBooks(base).map((g) => {
     if (!g.series) {
+      // Album seul : même présentation qu'une série (grand titre bleu), le tout cliquable.
       const b = g.items[0];
-      return `<section class="l-group l-solo"><button class="l-row" type="button" data-id="${esc(b.id)}">
-        <span><span class="ti">${esc(b.title)}</span><span class="au">${esc(b.authors || 'One-shot')}</span>${b.note ? `<span class="nt">${esc(b.note)}</span>` : ''}</span>${x(b)}
+      const meta = `1 album${b.authors ? ` · ${esc(b.authors)}` : ''}`
+        + (b.copies > 1 ? `<span class="miss"> · ×${b.copies} exemplaires</span>` : '');
+      return `<section class="l-group l-solo"><button class="l-gh l-pick" type="button" data-id="${esc(b.id)}">
+        <span class="l-h">${esc(b.title)}</span><span class="lbl">${meta}</span>${b.note ? `<span class="nt">${esc(b.note)}</span>` : ''}
       </button></section>`;
     }
     const st = stats.get(stripArticle(g.series));
@@ -855,6 +914,7 @@ async function scanFromSearch() {
   }
   state.scan = { isbn, status: 'loading', info: null, owned: [] };
   render();
+  if (state.canEdit) findCover(isbn); // prépare la couverture pour « + Ajouter ce livre »
   const info = await lookupIsbn(isbn);
   if (state.scan?.isbn !== isbn) return; // une autre recherche a été lancée
   state.scan = { isbn, status: 'done', info, owned: [] };
@@ -980,7 +1040,7 @@ function bindUI() {
       renderList();
       return;
     }
-    const row = t.closest('.l-row');
+    const row = t.closest('.l-row, .l-pick');
     if (row) {
       focusBook(row.dataset.id);
       closeSheet($('#listSheet'), $('#listSheet')._from?.());
@@ -1038,6 +1098,22 @@ function bindUI() {
       e.preventDefault();
       dialogLookup();
     }
+  });
+  $('#coverFile').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    coverJob++; // une photo l'emporte sur une recherche en cours
+    $('#coverMsg').textContent = 'Préparation de la photo…';
+    try {
+      setFormCover(await photoToDataUrl(file), 'Photo ajoutée ✓');
+    } catch {
+      $('#coverMsg').textContent = 'Image illisible : essaie une autre photo.';
+    }
+  });
+  $('#coverRemove').addEventListener('click', () => {
+    coverJob++;
+    setFormCover('', 'Couverture retirée : une illustration sera dessinée à la place.');
   });
   $('#dlgScan').addEventListener('click', async () => {
     const isbn = await withScanner(scanIsbn);
@@ -1191,6 +1267,7 @@ async function main() {
     { duration: dur(900), delay: reduced.matches ? 0 : 120 + i * 75, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' }));
   await fontsReady();
 
+  useGoogleKey(firebaseConfig?.apiKey);
   if (!firebaseConfig) {
     state.local = true;
     setCanEdit(true);

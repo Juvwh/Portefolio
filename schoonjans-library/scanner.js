@@ -140,10 +140,25 @@ async function fromBnf(isbn) {
   return { title, subtitle: '', series, tome, authors: [...new Set(authors)].join(', ') };
 }
 
+// Google Books : sans clé, le quota partagé est souvent épuisé (erreur 429). On essaie donc d'abord
+// avec la clé du projet Firebase (si l'API « Books » y est activée, voir CONFIGURATION.md), puis sans.
+let googleKey = '';
+export function useGoogleKey(key) {
+  googleKey = key || '';
+}
+async function googleBooks(path) {
+  const sep = path.includes('?') ? '&' : '?';
+  for (const key of googleKey ? [googleKey, ''] : ['']) {
+    try {
+      const r = await fetch(`https://www.googleapis.com/books/v1/${path}${key ? `${sep}key=${encodeURIComponent(key)}` : ''}`);
+      if (r.ok) return await r.json();
+    } catch { /* essai suivant */ }
+  }
+  return null;
+}
+
 async function fromGoogleBooks(isbn) {
-  const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&maxResults=1`);
-  if (!r.ok) return null;
-  const v = (await r.json()).items?.[0]?.volumeInfo;
+  const v = (await googleBooks(`volumes?q=isbn:${isbn}&maxResults=1`))?.items?.[0]?.volumeInfo;
   if (!v?.title) return null;
   return { title: v.title, subtitle: v.subtitle || '', authors: (v.authors || []).join(', ') };
 }
@@ -165,6 +180,54 @@ export async function lookupIsbn(isbn) {
     } catch { /* source suivante */ }
   }
   return null;
+}
+
+// ---------------------------------------------------------------- couverture par ISBN
+/** Résout avec l'adresse si l'image se charge et n'est pas une vignette vide, sinon avec ''. */
+function imageOk(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const t = setTimeout(() => resolve(''), 12000);
+    img.onload = () => {
+      clearTimeout(t);
+      resolve(img.naturalWidth >= 80 && img.naturalHeight >= 100 ? url : '');
+    };
+    img.onerror = () => {
+      clearTimeout(t);
+      resolve('');
+    };
+    img.src = url;
+  });
+}
+
+async function googleCover(isbn) {
+  const item = (await googleBooks(`volumes?q=isbn:${isbn}&maxResults=1`))?.items?.[0];
+  if (!item) return '';
+  // La fiche complète du volume donne souvent des images plus grandes que la recherche.
+  const full = await googleBooks(`volumes/${encodeURIComponent(item.id)}?fields=volumeInfo/imageLinks`);
+  const links = { ...(item.volumeInfo?.imageLinks || {}), ...(full?.volumeInfo?.imageLinks || {}) };
+  const url = links.extraLarge || links.large || links.medium || links.small || links.thumbnail || links.smallThumbnail;
+  return url ? url.replace(/^http:/, 'https:').replace(/&edge=curl/, '') : '';
+}
+
+/**
+ * Cherche la couverture d'un ISBN (Google Books, puis Open Library).
+ * Résout avec l'adresse de l'image, ou '' si aucune source n'en a.
+ */
+const coverCache = new Map(); // ISBN → promesse : un scan puis l'ouverture du formulaire ne cherchent qu'une fois
+export function findCover(raw) {
+  const isbn = cleanIsbn(raw);
+  if (!isbn) return Promise.resolve('');
+  if (!coverCache.has(isbn)) {
+    coverCache.set(isbn, (async () => {
+      try {
+        const g = await googleCover(isbn);
+        if (g && await imageOk(g)) return g;
+      } catch { /* source suivante */ }
+      return imageOk(`https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`);
+    })());
+  }
+  return coverCache.get(isbn);
 }
 
 /**

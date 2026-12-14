@@ -101,3 +101,23 @@ Pour voir la page comme un visiteur, ajoute `?visiteur` à l'adresse :
 La liste reste consultable sans réseau (en librairie, par exemple) une fois chargée une première fois.
 Le plan gratuit permet environ 170 ouvertures de la page par jour pour 286 livres (50 000 lectures par
 jour), ce qui suffit largement pour un usage entre proches.
+
+## 8. (Optionnel) Couvertures automatiques via Google Books
+
+Quand tu scannes un code-barres, la page cherche la couverture du livre en ligne : d'abord sur Google Books,
+puis sur Open Library. Sans réglage, Google Books refuse souvent de répondre (son quota gratuit sans clé est
+partagé par tout le monde et souvent épuisé) : seule Open Library est alors utilisée, et elle connaît peu
+de BD françaises. Pour activer Google Books avec la clé de ton projet :
+
+1. Ouvre <https://console.cloud.google.com/apis/library/books.googleapis.com>, choisis le projet
+   `schoonjans-library` et clique sur **Activer**.
+2. Ouvre <https://console.cloud.google.com/apis/credentials>, clique sur
+   **Browser key (auto created by Firebase)**.
+3. Dans **API restrictions**, garde « Restrict key », ajoute **Books API** à la liste, puis **Enregistrer**.
+   Ne retire pas les API déjà cochées (Authentication, Firestore) et n'ajoute jamais « Generative Language API ».
+
+C'est gratuit (environ 1 000 recherches par jour). Rien à changer dans la page : elle utilise déjà la clé de
+`firebase-config.js`, et revient à Open Library si Google Books ne répond pas.
+
+Quand aucune source n'a la couverture, le formulaire propose **Photo** : prends l'album en photo avec le
+téléphone. L'image est réduite (environ 30 Ko) et enregistrée avec le livre dans Firebase.

@@ -47,7 +47,7 @@
         <button id="clearQ" class="clear" type="button" aria-label="Effacer la recherche" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
-        <button id="scanBtn" class="lbl box scan" type="button" title="Scanner le code-barres d'un livre">
+        <button id="scanBtn" class="lbl box scan-btn" type="button" title="Scanner le code-barres d'un livre">
           <svg viewBox="0 0 24 16" aria-hidden="true"><path d="M1 1v14M4 1v14M6.5 1v14M10 1v14M12 1v14M15.5 1v14M18 1v14M20.5 1v14M23 1v14"/></svg>
           <span class="scan-t">Scanner</span>
         </button>
@@ -161,6 +161,19 @@
               <button type="button" id="dlgScan" class="btn-c lbl sm">Scanner</button>
             </div>
             <p id="isbnMsg" class="hint" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <span class="lbl">Couverture <i>(trouvée en ligne après un scan, ou ta photo)</i></span>
+            <div class="cover-row">
+              <img id="f-cover" class="f-thumb" alt="Couverture du livre" hidden>
+              <div class="cover-side">
+                <p id="coverMsg" class="hint" aria-live="polite"></p>
+                <div class="cover-btns">
+                  <label class="btn-c lbl sm">Photo<input type="file" id="coverFile" accept="image/*" hidden></label>
+                  <button type="button" id="coverRemove" class="btn-c lbl sm" hidden>Retirer</button>
+                </div>
+              </div>
+            </div>
           </div>
           <label class="field"><span class="lbl">Titre *</span><input id="f-title" autocomplete="off" required></label>
           <div class="row2">
