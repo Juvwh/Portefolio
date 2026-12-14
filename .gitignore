@@ -18,3 +18,6 @@ index_files/icon_JustinVanwichelen.psd
 
 # Local dev server config
 .claude/
+
+# Liste de livres de départ (privée, à importer dans /schoonjans-library/)
+schoonjans-library/bibliotheque-initiale.json

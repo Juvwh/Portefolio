@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Redirection…</title>
+  <link rel="icon" href="../index_files/icon_JustinVanwichelen.ico">
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: grid; place-items: center;
+      background: #0b1b3f; color: #fff;
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      text-align: center; padding: 24px; box-sizing: border-box;
+    }
+    a { color: #efc634; }
+    .spinner {
+      width: 28px; height: 28px; margin: 0 auto 16px;
+      border: 3px solid rgba(255,255,255,.2); border-top-color: #efc634;
+      border-radius: 50%; animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="spinner" id="spinner"></div>
+    <p id="msg">Redirection…</p>
+  </main>
+  <script>
+    (function () {
+      var msg = document.getElementById('msg');
+      var spinner = document.getElementById('spinner');
+
+      function fail(text) {
+        spinner.classList.add('hidden');
+        msg.innerHTML = text + '<br><a href="/">Aller sur justinvanwichelen.be</a>';
+      }
+
+      // Le code est lu dans "?code" (ou "#code").
+      var raw = (location.search.slice(1) || location.hash.slice(1)).split('&')[0];
+      var id;
+      try { id = decodeURIComponent(raw).trim().toLowerCase(); } catch (e) { id = ''; }
+      if (!id) { location.replace('/'); return; }
+
+      // Paramètre anti-cache : une modification de links.json est prise en compte rapidement.
+      fetch('links.json?v=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (links) {
+          var target = null;
+          Object.keys(links).forEach(function (k) {
+            if (k.toLowerCase() === id) target = links[k];
+          });
+          if (typeof target === 'string' && /^https?:\/\//i.test(target)) {
+            msg.innerHTML = 'Redirection vers <a href="' + encodeURI(target) + '">' +
+              target.replace(/[<>&"]/g, '') + '</a>…';
+            location.replace(target);
+          } else {
+            fail('Ce code n’est pas (ou plus) actif.');
+          }
+        })
+        .catch(function () { fail('Impossible de charger la redirection.'); });
+    })();
+  </script>
+</body>
+</html>

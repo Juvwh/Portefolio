@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#ECE8E0">
+  <title>Ma bibliothèque</title>
+  <link rel="icon" href="../index_files/icon_JustinVanwichelen.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@100..900&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Bangers&family=Bowlby+One+SC&family=Lilita+One&family=Luckiest+Guy&family=Patrick+Hand+SC&display=swap">
+  <link rel="stylesheet" href="livres.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="probe" id="probe" aria-hidden="true"></div>
+
+  <!-- Chargement / connexion -->
+  <section id="gate" class="gate">
+    <div class="m"><p class="mi lbl">Bibliothèque</p></div>
+    <div class="m"><h1 class="mi gate-title">Ma bibliothèque</h1></div>
+    <div class="m"><p class="mi gate-text" id="gateText">Chargement…</p></div>
+  </section>
+
+  <main id="hero" hidden>
+    <header class="top">
+      <div class="brand">
+        <a class="lbl" href="../">Justin Vanwichelen</a>
+        <span class="brand-line" aria-hidden="true"></span>
+        <span class="lbl">Bibliothèque</span>
+      </div>
+      <nav class="nav" aria-label="Menu">
+        <button class="lbl n-i" type="button" data-sheet="list">Liste</button>
+        <button class="lbl n-i" type="button" data-filter="dups">Doublons<sup id="dupCount"></sup></button>
+        <button class="lbl n-i ed" type="button" data-filter="check" hidden>À vérifier<sup id="checkCount"></sup></button>
+        <button class="lbl box add ed" type="button" data-add><span class="add-plus">+</span><span class="add-t">&nbsp;Ajouter</span></button>
+        <button class="burger" id="burger" type="button" aria-label="Plus d'options" aria-expanded="false"><i></i><i></i></button>
+      </nav>
+    </header>
+
+    <div class="search">
+      <div class="search-row">
+        <svg class="mag" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+        <input id="q" type="search" placeholder="Titre, série ou auteur…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Rechercher un livre">
+        <button id="clearQ" class="clear" type="button" aria-label="Effacer la recherche" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+        <button id="scanBtn" class="lbl box scan" type="button" title="Scanner le code-barres d'un livre">
+          <svg viewBox="0 0 24 16" aria-hidden="true"><path d="M1 1v14M4 1v14M6.5 1v14M10 1v14M12 1v14M15.5 1v14M18 1v14M20.5 1v14M23 1v14"/></svg>
+          <span class="scan-t">Scanner</span>
+        </button>
+      </div>
+      <div class="verdict" id="verdict" aria-live="polite"></div>
+    </div>
+
+    <div class="floor" aria-hidden="true"></div>
+    <section class="shelf" id="shelf" aria-label="Étagère : glisse ou utilise les flèches pour parcourir">
+      <div class="stage" id="stage"></div>
+    </section>
+    <button class="ring" id="ring" type="button" aria-label="Ouvrir la fiche du livre">
+      <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5 10 6 3 10.5z"/></svg>
+      <b></b>
+    </button>
+
+    <div class="caption" id="caption" aria-live="polite">
+      <div class="mask c-title"></div>
+      <div class="mask c-sub"></div>
+      <span class="c-rule" aria-hidden="true"></span>
+      <div class="mask c-meta"></div>
+    </div>
+    <button class="arrow prev" id="prev" type="button" aria-label="Livre précédent">
+      <svg viewBox="0 0 25 12" aria-hidden="true"><path d="M6 1L1 6l5 5M1 6h23"/></svg>
+    </button>
+    <button class="arrow next" id="next" type="button" aria-label="Livre suivant">
+      <svg viewBox="0 0 25 12" aria-hidden="true"><path d="M19 1l5 5-5 5M24 6H1"/></svg>
+    </button>
+
+    <div class="empty" id="empty" hidden></div>
+
+    <div class="timeline" id="timeline">
+      <i class="tl-line" aria-hidden="true"></i>
+      <svg class="tl-ticks" aria-hidden="true"></svg>
+      <div class="tl-labels" aria-hidden="true"></div>
+      <i class="tl-dot" id="tlDot" aria-hidden="true"></i>
+      <button class="tl-hit" type="button" aria-label="Aller à une lettre"></button>
+    </div>
+
+    <footer class="foot">
+      <span class="lbl" id="stats"></span>
+      <span class="lbl foot-r"><span id="mode"></span><a href="../">Portfolio</a></span>
+    </footer>
+  </main>
+
+  <div id="banner" class="banner lbl" role="alert" hidden></div>
+
+  <!-- Menu -->
+  <div class="menu" id="menu" hidden>
+    <button class="lbl m-only" type="button" data-sheet="list">Liste des livres</button>
+    <button class="lbl m-only" type="button" data-filter="dups">Doublons <span class="mc" id="dupCount2"></span></button>
+    <button class="lbl m-only ed" type="button" data-filter="check" hidden>À vérifier <span class="mc" id="checkCount2"></span></button>
+    <button class="lbl ed" type="button" data-act="seed" hidden>Importer ma liste de départ</button>
+    <button class="lbl ed" type="button" data-act="export">Exporter une sauvegarde</button>
+    <label class="lbl ed">Importer un fichier<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+    <a class="lbl" href="../">Retour au portfolio</a>
+    <p class="menu-acc" id="account"></p>
+  </div>
+
+  <!-- Fiche d'un livre -->
+  <section class="sheet detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="dTitle" hidden>
+    <button class="close lbl box" type="button" data-close>Fermer</button>
+    <div class="sheet-brand lbl"><span>Justin Vanwichelen</span><span class="brand-line"></span><span>Bibliothèque</span></div>
+    <div class="d-grid">
+      <div class="d-text">
+        <div class="m"><p class="mi lbl d-sub" id="dSub"></p></div>
+        <div class="m"><h2 class="mi d-title" id="dTitle"></h2></div>
+        <div class="m"><p class="mi d-meta lbl" id="dMeta"></p></div>
+        <div class="m"><p class="mi d-syn" id="dSyn"></p></div>
+        <div class="m"><p class="mi d-credit" id="dCredit"></p></div>
+        <div class="m"><div class="mi d-actions">
+          <button class="btn-c fill lbl ed" type="button" data-act="edit">Modifier</button>
+          <button class="btn-c lbl ed" type="button" data-act="copy">+1 exemplaire</button>
+          <button class="btn-c lbl" type="button" data-act="series">Voir la série</button>
+        </div></div>
+      </div>
+      <div class="d-poster">
+        <svg viewBox="0 0 474 632" aria-hidden="true">
+          <defs>
+            <filter id="inkF" x="-30%" y="-30%" width="160%" height="160%">
+              <feTurbulence type="fractalNoise" baseFrequency=".011" numOctaves="3" seed="7" result="n"/>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="120" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+            <mask id="inkM" maskUnits="userSpaceOnUse" x="0" y="0" width="474" height="632">
+              <g filter="url(#inkF)" fill="#fff" id="inkG"></g>
+            </mask>
+            <clipPath id="posterClip"><rect width="474" height="632"/></clipPath>
+          </defs>
+          <g clip-path="url(#posterClip)">
+            <image id="posterImg" x="0" y="0" width="474" height="632" preserveAspectRatio="none" mask="url(#inkM)"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ajout / modification -->
+  <section class="sheet form" id="formSheet" role="dialog" aria-modal="true" aria-labelledby="fTitle" hidden>
+    <button class="close lbl box" type="button" data-close>Fermer</button>
+    <div class="sheet-brand lbl"><span>Justin Vanwichelen</span><span class="brand-line"></span><span>Bibliothèque</span></div>
+    <form class="f-grid" id="bookForm" novalidate>
+      <div class="f-text">
+        <div class="m"><p class="mi lbl d-sub" id="fSub">Nouveau livre</p></div>
+        <div class="m"><h2 class="mi f-title" id="fTitle">Ajouter un livre</h2></div>
+        <div class="m"><div class="mi f-fields">
+          <div class="field">
+            <span class="lbl">ISBN <i>(les chiffres sous le code-barres)</i></span>
+            <div class="isbn-row">
+              <input id="f-isbn" inputmode="numeric" autocomplete="off" aria-label="ISBN">
+              <button type="button" id="isbnLookup" class="btn-c lbl sm">Chercher</button>
+              <button type="button" id="dlgScan" class="btn-c lbl sm">Scanner</button>
+            </div>
+            <p id="isbnMsg" class="hint" aria-live="polite"></p>
+          </div>
+          <label class="field"><span class="lbl">Titre *</span><input id="f-title" autocomplete="off" required></label>
+          <div class="row2">
+            <label class="field"><span class="lbl">Série</span><input id="f-series" list="seriesList" autocomplete="off"></label>
+            <label class="field"><span class="lbl">Tome</span><input id="f-tome" inputmode="numeric" autocomplete="off"></label>
+          </div>
+          <label class="field"><span class="lbl">Auteur(s)</span><input id="f-authors" list="authorsList" autocomplete="off" placeholder="Ex. Zidrou, Jordi Lafebre"></label>
+          <div class="row2">
+            <div class="field"><span class="lbl">Exemplaires</span>
+              <div class="stepper">
+                <button type="button" id="copiesMinus" aria-label="Un exemplaire de moins">−</button>
+                <output id="f-copies">1</output>
+                <button type="button" id="copiesPlus" aria-label="Un exemplaire de plus">+</button>
+              </div>
+            </div>
+            <span></span>
+          </div>
+          <label class="field"><span class="lbl">Note perso</span><textarea id="f-note" rows="2" placeholder="Prêté à…, édition spéciale…"></textarea></label>
+          <div id="dupWarn" class="dup-warn" hidden></div>
+          <div class="f-actions">
+            <button type="submit" class="btn-c fill lbl">Enregistrer</button>
+            <button type="button" class="btn-c lbl" data-close>Annuler</button>
+            <button type="button" id="deleteBtn" class="btn-c lbl danger" hidden>Supprimer</button>
+          </div>
+        </div></div>
+      </div>
+      <div class="f-preview"><canvas id="fPreview" aria-hidden="true"></canvas></div>
+    </form>
+  </section>
+
+  <!-- Liste complète -->
+  <section class="sheet list" id="listSheet" role="dialog" aria-modal="true" aria-labelledby="lTitle" hidden>
+    <button class="close lbl box" type="button" data-close>Fermer</button>
+    <div class="sheet-brand lbl"><span>Justin Vanwichelen</span><span class="brand-line"></span><span>Bibliothèque</span></div>
+    <header class="l-head">
+      <div class="m"><p class="mi lbl d-sub">Liste</p></div>
+      <div class="m"><h2 class="mi l-title" id="lTitle"></h2></div>
+      <div class="m"><div class="mi l-tabs" id="lTabs"></div></div>
+    </header>
+    <div class="l-body" id="lBody"></div>
+  </section>
+
+  <dialog id="scanDialog" class="scan">
+    <div class="scan-head">
+      <span class="lbl">Scanner un code-barres</span>
+      <button type="button" class="lbl box" data-close>Fermer</button>
+    </div>
+    <div class="scan-view">
+      <video playsinline muted></video>
+      <div class="scan-frame" aria-hidden="true"></div>
+    </div>
+    <p class="scan-msg" aria-live="polite"></p>
+  </dialog>
+
+  <div class="cursor gone" id="cursor" aria-hidden="true">
+    <i class="c-ring"></i><i class="c-dot"></i>
+    <span class="c-label">Ouvrir</span>
+  </div>
+
+  <datalist id="seriesList"></datalist>
+  <datalist id="authorsList"></datalist>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
